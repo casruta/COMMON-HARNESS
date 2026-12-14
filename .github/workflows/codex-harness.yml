@@ -1,0 +1,56 @@
+name: Codex harness
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Phase gate to run in addition to the routine checks
+        type: choice
+        default: none
+        options:
+          - none
+          - phase1-requirements
+          - phase2-planning
+          - phase3-architecture
+          - phase4-prototyping
+          - phase5-development
+          - phase6-user-testing
+          - phase7-user-acceptance
+          - phase8-deployment
+
+permissions:
+  contents: read
+
+jobs:
+  harness:
+    name: Codex harness checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Test Codex phase gates
+        run: node --test .agents/checks/phase-gates.test.mjs
+      - name: Validate existing phase outputs
+        run: node .claude/scripts/validate-active-steps.mjs --codex
+      - name: Check app documentation drift
+        run: |
+          if [ -d app ]; then
+            node .claude/skills/sync-docs/check-docs-sync.mjs --root ./app
+          fi
+      - name: Run gates for changed phase deliverables
+        if: github.event_name == 'pull_request'
+        env:
+          HARNESS_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node .agents/checks/phase-gates.mjs --check-changed "$HARNESS_BASE"
+      - name: Run selected phase gate
+        if: github.event_name == 'workflow_dispatch' && inputs.phase != 'none'
+        env:
+          HARNESS_PHASE: ${{ inputs.phase }}
+        run: node .claude/scripts/check-step-gates.mjs "$HARNESS_PHASE" --codex

@@ -1,6 +1,6 @@
-# Claude Build Harness
+# Common Harness
 
-A reusable, opinionated Claude Code harness for full-stack web application development. MIT licensed.
+A reusable harness for full-stack web application development with Codex or Claude Code. MIT licensed.
 
 Two systems in one repo:
 
@@ -18,6 +18,12 @@ A guided 8-phase skill chain (`/phase1-requirements` → `/phase8-deployment`) t
 ---
 
 ## Quick start
+
+### Codex
+
+Open your project in a Codex cloud task with Node.js available. Add a project brief under `phases/phase1-requirements/inputs/`, then ask Codex to follow `.agents/skills/phase1-requirements/SKILL.md` and run the Phase 1 gate. [Codex setup, phase commands, and GitHub checks](docs/CODEX.md)
+
+### Claude Code
 
 ```bash
 # 1. Clone (or copy) this harness into your working directory

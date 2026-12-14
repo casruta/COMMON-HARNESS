@@ -39,10 +39,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const argv = process.argv.slice(2);
-let skillId = null, outputPath = null, templateName = 'output-template.md';
+let skillId = null, outputPath = null, templateName = 'output-template.md', codex = false;
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--template') templateName = argv[++i];
+  else if (a === '--codex') codex = true;
   else if (!skillId) skillId = a;
   else if (!outputPath) outputPath = a;
 }
@@ -70,7 +71,10 @@ if (!fs.existsSync(outputPath)) {
   process.exit(2);
 }
 
-const tmpl = fs.readFileSync(TEMPLATE, 'utf8');
+const templateText = fs.readFileSync(TEMPLATE, 'utf8');
+const tmpl = codex && skillId === 'phase5-development'
+  ? templateText.replace(/^## (REQUIRED|TABLE): blueteam Final Report$/gm, '## $1: Defensive Review')
+  : templateText;
 const out  = fs.readFileSync(outputPath, 'utf8');
 
 // Extract assertions from the template
