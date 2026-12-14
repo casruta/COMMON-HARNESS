@@ -33,6 +33,7 @@ import { spawnSync } from 'node:child_process';
 const argv = process.argv.slice(2);
 let ROOT = process.cwd();
 let QUIET = false;
+const validationMode = argv.includes('--codex') ? ['--codex'] : [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--root')  ROOT = path.resolve(argv[++i]);
   if (argv[i] === '--quiet') QUIET = true;
@@ -85,7 +86,7 @@ for (const skill of stepDirs) {
     const base = path.basename(file);
     const template = SECONDARY_TEMPLATES[base] || 'output-template.md';
 
-    const args = [VALIDATOR, skill, file, '--template', template];
+    const args = [VALIDATOR, skill, file, '--template', template, ...validationMode];
     const r = spawnSync('node', args, { encoding: 'utf8' });
     const ok = r.status === 0;
     results.push({

@@ -25,25 +25,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { codexPrerequisites, checkDefensiveReview } from '../../.agents/checks/phase-gates.mjs';
 
 const argv = process.argv.slice(2);
 const STEP = argv[0];
 let ROOT = process.cwd();
 let JSON_OUT = false;
+const CODEX = argv.includes('--codex');
+const PREFLIGHT = argv.includes('--preflight');
 for (let i = 1; i < argv.length; i++) {
   if (argv[i] === '--root') ROOT = path.resolve(argv[++i]);
   else if (argv[i] === '--json') JSON_OUT = true;
 }
 
 if (!STEP) {
-  console.error('usage: check-step-gates.mjs <phase-name> [--root <dir>] [--json]');
+  console.error('usage: check-step-gates.mjs <phase-name> [--root <dir>] [--json] [--codex [--preflight]]');
   console.error('  phase-name: one of phase1-requirements | phase2-planning | phase3-architecture | phase4-prototyping');
   console.error('              | phase5-development | phase6-user-testing | phase7-user-acceptance | phase8-deployment');
   process.exit(2);
 }
+if (PREFLIGHT && !CODEX) {
+  console.error('check-step-gates: --preflight requires --codex');
+  process.exit(2);
+}
 
-const __dirname = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]):/, '$1:'));
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = __dirname;
+const validationMode = CODEX ? ['--codex'] : [];
 
 // Record gate fires to .claude/state/gate-state.jsonl for the audit trail
 function recordFire(step, gate, ok) {
@@ -67,6 +76,24 @@ function runGate(name, command, args, opts = {}) {
 
 function out(phase, file) {
   return path.join(ROOT, 'phases', phase, 'output', file);
+}
+
+function defensiveGates(label) {
+  if (CODEX) {
+    const review = checkDefensiveReview(ROOT, STEP);
+    recordFire(STEP, review.name, review.ok);
+    return [review];
+  }
+  return [
+    runGate(`Blueteam pipeline complete${label}`, 'node', [path.join(SCRIPTS, 'check-blueteam-pipeline.mjs'), '--root', ROOT]),
+    runGate(label ? 'Redteam static (pre-deploy regression)' : 'Redteam static (non-live) complete', 'node', [path.join(SCRIPTS, 'check-redteam-static.mjs'), '--root', ROOT]),
+  ];
+}
+
+function validateOutput(file, template) {
+  return runGate(`${file} structure`, 'node', [
+    path.join(SCRIPTS, 'validate-step-output.mjs'), STEP, out(STEP, file), '--template', template, ...validationMode,
+  ]);
 }
 
 // ─── Per-phase mandatory gates ────────────────────────────────────────────────
@@ -117,13 +144,11 @@ const GATES_BY_STEP = {
     runGate('Evidence strength (NFRs actually exercised)', 'node', [path.join(SCRIPTS, 'check-evidence-strength.mjs'), '--root', ROOT]),
     runGate('Nav completeness (no orphan pages)',     'node', [path.join(SCRIPTS, 'check-nav-completeness.mjs'), '--root', ROOT]),
     runGate('Test presence (E2E + unit, FR-traceable)', 'node', [path.join(SCRIPTS, 'check-test-presence.mjs'), '--root', ROOT]),
-    runGate('Blueteam pipeline complete',             'node', [path.join(SCRIPTS, 'check-blueteam-pipeline.mjs'), '--root', ROOT]),
-    runGate('Redteam static (non-live) complete',     'node', [path.join(SCRIPTS, 'check-redteam-static.mjs'), '--root', ROOT]),
+    ...defensiveGates(''),
     runGate('No silent deferrals',                    'node', [path.join(SCRIPTS, 'check-no-silent-deferral.mjs'), '--root', ROOT]),
     runGate('sync-docs zero drift',                    'node', [path.join(__dirname, '..', 'skills', 'sync-docs', 'check-docs-sync.mjs'), '--root', path.join(ROOT, 'app')]),
     runGate('Migration idempotency',                   'node', [path.join(SCRIPTS, 'check-migration-idempotency.mjs'), '--root', path.join(ROOT, 'app')]),
-    runGate('Output template structure',               'node', [path.join(SCRIPTS, 'validate-step-output.mjs'), 'phase5-development',
-              out('phase5-development', 'development-report.md')]),
+    validateOutput('development-report.md', 'output-template.md'),
   ],
   'phase6-user-testing': () => {
     const gates = [];
@@ -164,16 +189,14 @@ const GATES_BY_STEP = {
   },
   'phase8-deployment': () => {
     const gates = [
-      runGate('Output template structure', 'node', [path.join(SCRIPTS, 'validate-step-output.mjs'), 'phase8-deployment',
-                out('phase8-deployment', 'runbook.md')]),
+      ...(PREFLIGHT ? [] : [validateOutput('runbook.md', 'output-template.md')]),
       // pre-deploy gates from phase8 methodology must be live, not deferred
       runGate('FR coverage (re-checked at deploy)',  'node', [path.join(SCRIPTS, 'check-fr-coverage.mjs'), '--root', ROOT]),
       runGate('NFR coverage (re-checked at deploy)', 'node', [path.join(SCRIPTS, 'check-nfr-coverage.mjs'), '--root', ROOT]),
       runGate('Evidence strength (NFRs actually exercised)', 'node', [path.join(SCRIPTS, 'check-evidence-strength.mjs'), '--root', ROOT]),
       runGate('Nav completeness (no orphan pages)',   'node', [path.join(SCRIPTS, 'check-nav-completeness.mjs'), '--root', ROOT]),
       runGate('Test presence (E2E + unit, FR-traceable)', 'node', [path.join(SCRIPTS, 'check-test-presence.mjs'), '--root', ROOT]),
-      runGate('Blueteam pipeline complete (pre-deploy)', 'node', [path.join(SCRIPTS, 'check-blueteam-pipeline.mjs'), '--root', ROOT]),
-      runGate('Redteam static (pre-deploy regression)', 'node', [path.join(SCRIPTS, 'check-redteam-static.mjs'), '--root', ROOT]),
+    ...defensiveGates(' (pre-deploy)'),
       runGate('No silent deferrals',                 'node', [path.join(SCRIPTS, 'check-no-silent-deferral.mjs'), '--root', ROOT]),
       runGate('Migration idempotency proof',         'node', [path.join(SCRIPTS, 'check-migration-idempotency.mjs'), '--root', path.join(ROOT, 'app')]),
     ];
@@ -188,7 +211,30 @@ if (!factory) {
   process.exit(2);
 }
 
-const results = factory();
+const prerequisites = CODEX ? codexPrerequisites(ROOT, STEP) : [];
+const results = [...prerequisites];
+if (prerequisites.every(result => result.ok)) {
+  if (PREFLIGHT && STEP === 'phase8-deployment') {
+    results.push(...factory());
+  }
+  if (!PREFLIGHT) {
+    results.push(...factory());
+    if (CODEX && STEP === 'phase6-user-testing') {
+      if (!fs.existsSync(out(STEP, 'test-plan.md'))) {
+        results.push(validateOutput('test-plan.md', 'output-template.md'));
+      }
+      if (fs.existsSync(out(STEP, 'test-results.md'))) {
+        results.push(validateOutput('test-results.md', 'output-template-results.md'));
+      }
+    }
+    if (CODEX && STEP === 'phase7-user-acceptance' && fs.existsSync(out(STEP, 'sign-off.md'))) {
+      results.push(validateOutput('sign-off.md', 'output-template-signoff.md'));
+    }
+    if (CODEX && STEP === 'phase8-deployment') {
+      results.push(validateOutput('release-notes.md', 'output-template-release.md'));
+    }
+  }
+}
 const failed = results.filter(r => !r.ok);
 
 if (JSON_OUT) {

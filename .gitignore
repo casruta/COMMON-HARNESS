@@ -16,6 +16,8 @@ build/
 # matches .claude/skills/build/ — negate it so the slash command stays tracked.
 !.claude/skills/build/
 !.claude/skills/build/**
+!.agents/skills/build/
+!.agents/skills/build/**
 *.tsbuildinfo
 
 # --- Test + scan output ---
