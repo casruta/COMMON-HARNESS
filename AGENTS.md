@@ -1,6 +1,6 @@
 # Common Harness for Codex
 
-Before editing or regenerating any writing, apply [Protect my words](docs/analysis/data-analysis-harness.md#protect-my-words). Respect author-marked passages and human-written front matter even when a general rewrite is requested.
+Before editing or regenerating any writing, apply [Protect my words](docs/analysis/data-analysis-harness.md#protect-my-words). Respect passages between `#!#` and `\#!#` and human-written front matter even when a general rewrite is requested.
 
 Use [the Codex quick start](docs/CODEX.md) and the workflow that matches the request. The [standards](.claude/standards/) and [implementation guides](.claude/guides/) apply to application work. Files under `.claude/` referenced by the Codex workflows are repository resources.
 
@@ -16,4 +16,4 @@ For harness changes, run `node --test .agents/checks/phase-gates.test.mjs` and `
 
 ## Data analysis and charts
 
-For analysis tasks, use the [data analysis harness](docs/analysis/data-analysis-harness.md) and [Velocity chart guide](docs/analysis/DATA_VISUALIZATION_STYLE.md#aligned-bar-values) from [the reviewed revision](https://github.com/casruta/data-analysis-harness/tree/3ed4ac982f843058fe20fc129d730293e4d5139c). Keep clean chart inputs separate from source data. Use Python for charts and align values under categories or in a right-hand column. Check the full image and a 375 px preview. Run `python -B docs/analysis/tools/check_release.py` with Matplotlib installed when changing the analysis tools.
+For analysis tasks, use the [data analysis harness](docs/analysis/data-analysis-harness.md) and [Velocity chart guide](docs/analysis/DATA_VISUALIZATION_STYLE.md#aligned-bar-values) from [the reviewed revision](https://github.com/casruta/data-analysis-harness/tree/b060d5377baee7f234b2b7e739c6b9d2d7bb5b0d). Keep clean chart inputs separate from source data. Use Python for charts and align values under categories or in a right-hand column. Check the full image and a 375 px preview. Run `python -B docs/analysis/tools/check_release.py` with Matplotlib installed when changing the analysis tools.
