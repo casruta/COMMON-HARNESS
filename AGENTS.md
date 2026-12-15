@@ -11,3 +11,7 @@ Use [the Codex quick start](docs/CODEX.md) and the workflow that matches the req
 5. Use the [defensive review skill](.agents/skills/defensive-review/SKILL.md) for development and release gates. Use the build and sync-docs skills for scaffolding and documentation drift.
 
 For harness changes, run `node --test .agents/checks/phase-gates.test.mjs` and `node .claude/scripts/validate-active-steps.mjs --codex`.
+
+## Data analysis and charts
+
+For analysis tasks, use the [data analysis harness](docs/analysis/data-analysis-harness.md) and [Velocity chart guide](docs/analysis/DATA_VISUALIZATION_STYLE.md#aligned-bar-values) from [the reviewed revision](https://github.com/casruta/data-analysis-harness/tree/9d772574862a42ca96df398d34b33bb66ffe88b5). Keep clean chart inputs separate from source data. Use Python for charts and align values under categories or in a right-hand column. Check the full image and a 375 px preview. Run `python -B docs/analysis/tools/check_release.py` with Matplotlib installed when changing the analysis tools.
